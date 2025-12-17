@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: sample
+
+management:
+  tracing:
+    enabled: true
+    sampling:
+      probability: 1.0
+
+  # Traces (OpenTelemetry exporter used by Spring Boot tracing)
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: https://otlp.nr-data.net:4318/v1/traces
+          headers:
+            api-key: 32eabf5e58c84d2131dfdf1810eaa520FFFFNRAL
+
+  # Metrics (Micrometer OTLP registry)
+  otlp:
+    metrics:
+      export:
+        url: https://otlp.nr-data.net:4318/v1/metrics
+        headers:
+          api-key: 32eabf5e58c84d2131dfdf1810eaa520FFFFNRAL
+
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+logging:
+  level:
+    io.opentelemetry: DEBUG
+    io.micrometer.tracing: DEBUG
+  pattern:
+    level: "%5p [trace=%X{traceId} span=%X{spanId}]"
