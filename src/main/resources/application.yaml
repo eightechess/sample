@@ -1,6 +1,6 @@
 spring:
   application:
-    name: sample
+    name: sample-obs-app
 
 management:
   tracing:
@@ -8,31 +8,222 @@ management:
     sampling:
       probability: 1.0
 
-  # Traces (OpenTelemetry exporter used by Spring Boot tracing)
+  # --- Micrometer OTLP metrics export (to New Relic) ---
+  otlp:
+    metrics:
+      export:
+        url: https://otlp.nr-data.net:4318/v1/metrics
+        headers:
+          api-key: c658a577844a8e08ab85ac2cfa9a4f95FFFFNRAL
+        step: 30s  # Faster feedback in dev; default ~1m for prod
+
+  # --- OpenTelemetry traces ---
   opentelemetry:
     tracing:
       export:
         otlp:
           endpoint: https://otlp.nr-data.net:4318/v1/traces
           headers:
-            api-key: 32eabf5e58c84d2131dfdf1810eaa520FFFFNRAL
+            api-key: c658a577844a8e08ab85ac2cfa9a4f95FFFFNRAL
 
-  # Metrics (Micrometer OTLP registry)
-  otlp:
-    metrics:
-      export:
-        url: https://otlp.nr-data.net:4318/v1/metrics
-        headers:
-          api-key: 32eabf5e58c84d2131dfdf1810eaa520FFFFNRAL
-
+  # --- Actuator endpoints ---
   endpoints:
     web:
       exposure:
         include: health,info,metrics
 
+  # ---------------- Micrometer tuning: histograms & percentiles ----------------
+  metrics:
+    tags:
+      service.name: ${spring.application.name}
+      env: ${SPRING_PROFILES_ACTIVE:default}
+
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      percentiles:
+        http.server.requests: 0.5,0.95,0.99
+      slo:
+        http.server.requests: 50ms,100ms,250ms,500ms,1s,2s
+      # Optional min/max expected values:
+      # minimum-expected-value:
+      #   http.server.requests: 5ms
+      # maximum-expected-value:
+      #   http.server.requests: 10s
+
 logging:
   level:
     io.opentelemetry: DEBUG
     io.micrometer.tracing: DEBUG
-  pattern:
-    level: "%5p [trace=%X{traceId} span=%X{spanId}]"
+    io.micrometer.core.instrument: INFO
+
+
+
+
+
+
+#spring:
+#  application:
+#    name: sample-obs-app
+#
+#  management:
+#    tracing:
+#      enabled: true
+#      sampling:
+#        probability: 1.0
+#
+#
+#    # --- Micrometer OTLP metrics export (to New Relic) ---
+#    otlp:
+#      metrics:
+#        export:
+#          url: https://otlp.nr-data.net:4318/v1/metrics
+#          headers:
+#            api-key: c658a577844a8e08ab85ac2cfa9a4f95FFFFNRAL
+#          # Send more frequently (default is ~1m). Keep default for prod unless you need faster feedback.
+#          step: 30s
+#
+#  # --- OpenTelemetry traces (for distributed tracing) ---
+#    opentelemetry:
+#      tracing:
+#        export:
+#          otlp:
+#            endpoint: https://otlp.nr-data.net:4318/v1/traces
+#            headers:
+#              api-key: c658a577844a8e08ab85ac2cfa9a4f95FFFFNRAL
+#
+#  # --- Actuator endpoints (optional but handy while verifying) ---
+#  endpoints:
+#    web:
+#      exposure:
+#        include: health,info,metrics
+#
+## ---------------- Micrometer tuning: histograms & percentiles ----------------
+#management:
+#  metrics:
+#    # Common tags are attached to every metric; useful for NRQL faceting
+#    tags:
+#      service.name: ${spring.application.name}
+#      env: ${SPRING_PROFILES_ACTIVE:default}
+#
+#    distribution:
+#      # Enable histogram buckets for built-in HTTP server timer
+#      percentiles-histogram:
+#        http.server.requests: true
+#      # Export percentiles as gauges (optional; enable in dev, consider disabling in prod)
+#      percentiles:
+#        http.server.requests: 0.5,0.95,0.99
+#      # Optional: customize SLA/percentile buckets for HTTP latency (in ms)
+#      # This shapes buckets to your expected ranges, improving p95/p99 signal quality.
+#      slo:
+#        http.server.requests: 50ms,100ms,250ms,500ms,1s,2s
+#      # (Optional) min/max expected values for histogram normalizing
+#      # minimum-expected-value:
+#      #   http.server.requests: 5ms
+#      # maximum-expected-value:
+#      #   http.server.requests: 10s
+#
+## ---------------- Logging for diagnostics ----------------
+#logging:
+#  level:
+#    io.opentelemetry: DEBUG
+#    io.micrometer.tracing: DEBUG
+#    io.micrometer.core.instrument: INFO
+#
+#
+##spring:
+##  application:
+##    name: sample
+##
+##management:
+##  tracing:
+##    enabled: true
+##    sampling:
+##      probability: 1.0
+##
+##  opentelemetry:
+##    tracing:
+##      export:
+##        otlp:
+##          endpoint: https://otlp.nr-data.net:4318/v1/traces
+##          headers:
+##            api-key: 32eabf5e58c84d2131dfdf1810eaa520FFFFNRAL
+##
+##    logs:
+##      export:
+##        otlp:
+##          endpoint: https://otlp.nr-data.net:4318/v1/logs
+##          headers:
+##            api-key: 32eabf5e58c84d2131dfdf1810eaa520FFFFNRAL
+##
+##    batch:
+##      schedule-delay: 1000ms
+##      max-export-batch-size: 256
+##
+##  otlp:
+##    metrics:
+##      export:
+##        url: https://otlp.nr-data.net:4318/v1/metrics
+##        headers:
+##          api-key: 32eabf5e58c84d2131dfdf1810eaa520FFFFNRAL
+##
+##  endpoints:
+##    web:
+##      exposure:
+##        include: health,info,metrics
+##
+##logging:
+##  level:
+##    io.opentelemetry: DEBUG
+##    io.micrometer.tracing: DEBUG
+##
+##  pattern:
+##    console: "%d{yyyy-MM-dd HH:mm:ss} %-5level [%thread] trace=%X{traceId} span=%X{spanId} %logger{36} - %msg%n"
+##
+##exporters:
+##  logging:
+#
+#
+#
+##spring:
+##  application:
+##    name: sample
+##
+##management:
+##  tracing:
+##    enabled: true
+##    sampling:
+##      probability: 1.0
+##
+##  # Traces (OpenTelemetry exporter used by Spring Boot tracing)
+##  opentelemetry:
+##    tracing:
+##      export:
+##        otlp:
+##          endpoint: https://otlp.nr-data.net:4318/v1/traces
+##          headers:
+##            api-key: 32eabf5e58c84d2131dfdf1810eaa520FFFFNRAL
+##
+##  # Metrics (Micrometer OTLP registry)
+##  otlp:
+##    metrics:
+##      export:
+##        url: https://otlp.nr-data.net:4318/v1/metrics
+##        headers:
+##          api-key: 32eabf5e58c84d2131dfdf1810eaa520FFFFNRAL
+##
+##  endpoints:
+##    web:
+##      exposure:
+##        include: health,info,metrics
+##
+##logging:
+##  level:
+##    io.opentelemetry: DEBUG
+##    io.micrometer.tracing: DEBUG
+##  pattern:
+##    level: "%5p [trace=%X{traceId} span=%X{spanId}]"
+##
+##exporters:
+##  logging:
+##    loglevel: debug
